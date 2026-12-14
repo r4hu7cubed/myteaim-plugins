@@ -1,0 +1,61 @@
+name: Validate marketplace
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public files for secrets and private data
+        run: python3 -B scripts/scan.py .
+      - name: Prove that a planted key is rejected
+        run: |
+          set -euo pipefail
+          fixture="$(mktemp -d "$RUNNER_TEMP/marketplace-scan.XXXXXX")"
+          git archive HEAD | tar -xf - -C "$fixture"
+          FAKE_KEY_PREFIX='gh''p_'
+          printf '\n%s%036d\n' "$FAKE_KEY_PREFIX" 0 >> "$fixture/README.md"
+          if python3 -B scripts/scan.py "$fixture" > "$RUNNER_TEMP/scan-fixture.txt"; then
+            echo "Scanner accepted the planted key"
+            exit 1
+          fi
+          grep -Fx 'FAIL credential signature or literal (README.md)' "$RUNNER_TEMP/scan-fixture.txt"
+          echo "PASS planted key rejected"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install both plugins in a clean Claude Code profile
+        env:
+          DISABLE_AUTOUPDATER: '1'
+          DISABLE_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          fixture="$(mktemp -d "$RUNNER_TEMP/marketplace-install.XXXXXX")"
+          npm install --prefix "$fixture" --no-audit --no-fund @anthropic-ai/claude-code@2.1.273
+          claude_cli="$fixture/node_modules/.bin/claude"
+          export CLAUDE_CONFIG_DIR="$fixture/claude-config"
+          "$claude_cli" plugin validate .
+          "$claude_cli" plugin marketplace add "$GITHUB_WORKSPACE"
+          for plugin in myteaim-brain myteaim-content; do
+            "$claude_cli" plugin validate "$plugin"
+            "$claude_cli" plugin install "$plugin@myteaim-plugins" --scope user
+          done
+          "$claude_cli" plugin list > "$fixture/installed.txt"
+          cat "$fixture/installed.txt"
+          grep -F 'myteaim-brain@myteaim-plugins' "$fixture/installed.txt"
+          grep -F 'myteaim-content@myteaim-plugins' "$fixture/installed.txt"
+          find "$CLAUDE_CONFIG_DIR/plugins/cache" -name SKILL.md | sort > "$fixture/skills.txt"
+          test "$(grep -c '/myteaim-brain/.*/skills/' "$fixture/skills.txt")" -eq \
+            "$(find myteaim-brain/skills -name SKILL.md | wc -l)"
+          test "$(grep -c '/myteaim-content/.*/skills/' "$fixture/skills.txt")" -eq \
+            "$(find myteaim-content/skills -name SKILL.md | wc -l)"
+          cat "$fixture/skills.txt"
