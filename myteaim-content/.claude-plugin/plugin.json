@@ -1,0 +1,7 @@
+{
+  "name": "myteaim-content",
+  "version": "0.1.0",
+  "description": "Content writing and independent Voiceprint review for MyTeAIm Brain.",
+  "author": { "name": "MyTeAIm" },
+  "keywords": ["content", "writing", "voiceprint"]
+}

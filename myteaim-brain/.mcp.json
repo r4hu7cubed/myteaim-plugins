@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "myteaim-memory": {
+      "type": "http",
+      "url": "https://myteaim-memory-mcp.onrender.com/mcp"
+    },
+    "hunter": {
+      "type": "http",
+      "url": "https://mcp.hunter.io/mcp"
+    }
+  }
+}

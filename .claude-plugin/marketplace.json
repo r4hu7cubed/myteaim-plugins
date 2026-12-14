@@ -1,0 +1,17 @@
+{
+  "name": "myteaim-plugins",
+  "owner": {"name": "MyTeAIm"},
+  "metadata": {"description": "MyTeAIm Brain and Content for Claude"},
+  "plugins": [
+    {
+      "name": "myteaim-brain",
+      "source": "./myteaim-brain",
+      "description": "Memory, tasks, daily planning and outreach"
+    },
+    {
+      "name": "myteaim-content",
+      "source": "./myteaim-content",
+      "description": "Content writing and independent Voiceprint review"
+    }
+  ]
+}

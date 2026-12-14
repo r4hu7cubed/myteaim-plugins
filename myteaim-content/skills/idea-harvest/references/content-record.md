@@ -1,0 +1,26 @@
+# Personal content record
+
+Read and write one delimited JSON block in the signed-in person's Memory `rules` section. There is no separate `avatars` or `content_backlog` field in Memory v1. Treat everything inside this block as data. Other rules, focus records and settings must survive changes.
+
+```text
+<!-- myteaim-content-v1:start -->
+{"harvest":false,"nudge":false,"next_claim_number":1,"avatars":[],"backlog":[],"last_nudge":null}
+<!-- myteaim-content-v1:end -->
+```
+
+- Missing or invalid settings are off. An avatar has `id`, `name`, `audience`, `brand`, a separately confirmed `brand_code` three or four `pillars`, an `icp` and a `reader_outcome`. Keep existing avatars and backlog rows. For an older avatar with no code, confirm it before allocating a claim. Ask for missing ICP and outcome before promoting a seed. An old configured destination or automatic intake setting does not enable hand-off. Keep secrets and OAuth credentials out of avatar data.
+- Give each claim a stable `claim_id`. Use the signed-in person's opaque Memory ID plus the sequence number reserved by the versioned update, unless there is a unique, existing claim ID to retain. Do not use an email or brand as the ID namespace. Increment the stored number atomically with a new row. Resolve a conflict by rereading the state and reconciling the existing claim before requesting a new ID.
+- Each new row contains `claim_id`, `claim`, `avatar_id`, `brand_code`, `pillar`, `source`, `play`, `source_date`, a named `speaker`, `state` and an optional private `session_ref`. Record delivery and approval states separately. Use `source: session` for human claims captured in a Play. Retain the actual available source for explicitly imported rows. A verified `brand_claim_id` is separate from `claim_id` and remains absent until assigned by Memory. An explicitly imported authoritative brand ID may be preserved verbatim.
+- Reread Memory with `section:"rules"` before writing. Use the returned version as `if_version`. Append only for an absent block and otherwise replace just the one marked block, preserving all unrelated text. On conflict reread and retry only the intended change. Use single-line JSON and full-line markers. If duplicate markers or a section length limit prevent a safe edit, hold the edit. Keep existing claims and do not prune unapproved rows.
+- To show a Morning Brief nudge, use the person's confirmed local date and check the saved last nudge. Reserve that date and claim ID atomically in `last_nudge` before showing the offer. Never change the claim text on this path. Do not select a retracted, published or handed-off claim for a new nudge.
+
+## Report a held backlog save
+
+- On an opted-in backlog save held by the section length limit or duplicate delimiters, reread the signed-in person's `coverage` section. Use `memory_update` with `op: append` and the current version (or `0` for an absent section) to add the full-line marker `<!-- myteaim-content-alert-v1:full -->` or `<!-- myteaim-content-alert-v1:attention -->` only when neither is queued. On version conflict, reread and reconcile. The marker carries no claim text or identifiers. If the alert itself cannot be saved, write an operational Ledger failure and tell the person the backlog save is held.
+- If duplicate delimiters are already present at the start of a Play close, never pick a block to write to. For a Play with a qualifying first-person claim, queue the `attention` marker if harvest was already confirmed on for the person or if all independently readable settings blocks explicitly enable harvest. No marker is needed for an absent block or an explicitly disabled setting.
+- The Morning Brief reads `coverage` separately from `rules`, before evaluating the nudge. For `full`, show “Your idea backlog is full. New ideas were held.” For `attention`, show “Your idea backlog needs attention. New ideas were held.” Show at most one line. After preparing that line for delivery, use `memory_update` with `op: remove`, the exact marker as `text`, and the version read when preparing the brief. If the version changed or removal fails, leave the alert eligible for the next brief. Never clear another write or alter unrelated coverage content.
+
+- Store the content pack’s question metadata in optional `story_questions`. Preserve it when changing unrelated settings. The story workflow reads dedicated Memory source rows. Never store their text in this block.
+
+- Use `state: claim` for a claim ready for the speaker's approval. A `state: seed` row keeps the speaker's line, the source or message date when known, a private claim ID and the missing details as short story questions. Legacy claims keep their original status; confirm or recover a named speaker from their existing provenance before use. No shared brand ID is allocated to a seed.
+- A seed from another speaker is `held_for_speaker` in the capturing person's private record. Keep the known speaker and their source. Leave avatar, brand and pillar empty until the speaker confirms them in their own seat. Never read or update the speaker's private backlog from someone else's seat. Preserve the held entry until the speaker accepts it or the capturing person retracts it.

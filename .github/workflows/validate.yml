@@ -14,9 +14,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Check public files for secrets and private data
-        run: python3 -B scripts/scan.py .
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if test -z "$BASE_SHA"; then
+            python3 -B scripts/scan.py .
+          else
+            base="$(mktemp -d "$RUNNER_TEMP/marketplace-base.XXXXXX")"
+            git archive "$BASE_SHA" | tar -xf - -C "$base"
+            python3 -B scripts/scan.py . --previous "$base"
+          fi
       - name: Prove that a planted key is rejected
         run: |
           set -euo pipefail
@@ -30,6 +41,17 @@ jobs:
           fi
           grep -Fx 'FAIL credential signature or literal (README.md)' "$RUNNER_TEMP/scan-fixture.txt"
           echo "PASS planted key rejected"
+      - name: Prove a changed plugin needs a version bump
+        run: |
+          set -euo pipefail
+          fixture="$(mktemp -d "$RUNNER_TEMP/marketplace-version.XXXXXX")"
+          git archive HEAD | tar -xf - -C "$fixture"
+          printf '\nUpdated installation fixture.\n' >> "$fixture/myteaim-brain/skills/help/SKILL.md"
+          if python3 -B scripts/scan.py "$fixture" --previous . > "$RUNNER_TEMP/version-fixture.txt"; then
+            echo "Scanner accepted a changed plugin at its previous version"
+            exit 1
+          fi
+          grep -Fx 'FAIL changed plugin requires a higher version (myteaim-brain)' "$RUNNER_TEMP/version-fixture.txt"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
