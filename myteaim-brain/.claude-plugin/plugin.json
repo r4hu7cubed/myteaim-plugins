@@ -1,0 +1,7 @@
+{
+  "name": "myteaim-brain",
+  "version": "0.4.3",
+  "description": "MyTeAIm Brain for any firm: Memory, tasks, the Ledger, daily briefs and outreach.",
+  "author": { "name": "MyTeAIm" },
+  "keywords": ["tasks", "business development", "outreach"]
+}

@@ -14,6 +14,10 @@ CONNECTORS = {
 }
 INFRASTRUCTURE = {"README.md", ".github/workflows/validate.yml", "scripts/scan.py"}
 PUBLIC_FILES = INFRASTRUCTURE | {".claude-plugin/marketplace.json"}
+VOICEPRINT_INSTRUCTIONS = {
+    "myteaim-brain/skills/voiceprint/references/voiceprint-format.md",
+    "myteaim-content/agents/voiceprint-checker.md",
+}
 RELEASE_FILE = re.compile(
     r"(?:myteaim-brain|myteaim-content)/(?:\.claude-plugin/plugin\.json|"
     r"agents/[a-z][a-z0-9-]*\.md|skills/[a-z][a-z0-9-]*/(?:SKILL\.md|"
@@ -83,7 +87,7 @@ def scan(root, bootstrap=False):
         files.add(relative)
         if relative not in PUBLIC_FILES | {"myteaim-brain/.mcp.json"} and not RELEASE_FILE.fullmatch(relative):
             findings.append(("unexpected release path", relative))
-        if PRIVATE_FILE.search(relative) and relative != "myteaim-brain/skills/voiceprint/references/voiceprint-format.md":
+        if PRIVATE_FILE.search(relative) and relative not in VOICEPRINT_INSTRUCTIONS:
             findings.append(("private data file", relative))
         if INTERNAL.search(relative) or restricted_phrase(relative):
             findings.append(("internal reference in path", relative))

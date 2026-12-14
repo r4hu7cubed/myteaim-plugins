@@ -1,0 +1,5 @@
+{
+  "stages": ["new", "magnet taken", "call held", "proposal sent", "won", "downsell", "briefing list"],
+  "closed_stages": ["won", "briefing list"],
+  "history_line": "{date} stage: {stage}"
+}
