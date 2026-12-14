@@ -72,6 +72,29 @@ def release_manifest(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def plugin_content(root):
+    files = {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+    manifest_path = ".claude-plugin/plugin.json"
+    manifest = json.loads(files[manifest_path])
+    version = tuple(map(int, manifest.pop("version").split(".")))
+    files[manifest_path] = manifest
+    return version, files
+
+
+def check_versions(root, previous):
+    findings = []
+    for package in PACKAGES:
+        if not (previous / package).exists():
+            continue
+        version, content = plugin_content(root / package)
+        old_version, old_content = plugin_content(previous / package)
+        if content != old_content and version <= old_version:
+            findings.append(("changed plugin requires a higher version", package))
+        if content == old_content and version != old_version:
+            findings.append(("unchanged plugin must keep its version", package))
+    return findings
+
+
 def scan(root, bootstrap=False):
     findings = []
     files = set()
@@ -156,8 +179,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--bootstrap", action="store_true")
+    parser.add_argument("--previous", type=Path)
     args = parser.parse_args()
     findings, count = scan(args.root, args.bootstrap)
+    if not findings and args.previous:
+        findings.extend(check_versions(args.root, args.previous))
     for category, path in findings:
         print(f"FAIL {category} ({path})")
     if findings:
