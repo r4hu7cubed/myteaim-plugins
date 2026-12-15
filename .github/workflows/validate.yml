@@ -2,6 +2,9 @@ name: Validate marketplace
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches-ignore: [main]
   workflow_dispatch:
 
 permissions:
@@ -19,15 +22,16 @@ jobs:
       - name: Check public files for secrets and private data
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if test -z "$BASE_SHA"; then
-            python3 -B scripts/scan.py .
-          else
-            base="$(mktemp -d "$RUNNER_TEMP/marketplace-base.XXXXXX")"
+          base="$(mktemp -d "$RUNNER_TEMP/marketplace-base.XXXXXX")"
+          if test "$EVENT_NAME" = pull_request; then
             git archive "$BASE_SHA" | tar -xf - -C "$base"
-            python3 -B scripts/scan.py . --previous "$base"
+          else
+            git archive origin/main | tar -xf - -C "$base"
           fi
+          python3 -B scripts/scan.py . --previous "$base"
       - name: Prove that a planted key is rejected
         run: |
           set -euo pipefail
