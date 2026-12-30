@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# Only supersede routine checks on the same PR. Releases and reruns stay independent.
+concurrency:
+  group: validate-${{ github.event_name == 'pull_request' && github.run_attempt == '1' && format('changes-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
 jobs:
   validate:
     runs-on: ubuntu-latest
